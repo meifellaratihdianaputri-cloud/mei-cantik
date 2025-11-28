@@ -1,83 +1,231 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Catch the Square</title>
-    <style>
-        body {
-            margin: 0;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: #1b1b1b;
-            color: white;
-            font-family: Arial, sans-serif;
-        }
-        h1 { margin-bottom: 10px; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catch the Square - Deluxe Edition</title>
 
+<style>
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #111;
+        color: white;
+        font-family: Arial, sans-serif;
+        user-select: none;
+    }
+
+    h1 {
+        margin-bottom: 10px;
+        text-shadow: 0 0 10px #ff00ff;
+    }
+
+    #menu, #gameOver {
+        text-align: center;
+        display: none;
+    }
+
+    #menu button, #gameOver button, #restartBtn {
+        padding: 12px 20px;
+        font-size: 16px;
+        margin-top: 15px;
+        background: #ff0099;
+        border: none;
+        border-radius: 8px;
+        color: white;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+    button:hover {
+        background: #ff44bb;
+        transform: scale(1.05);
+    }
+
+    #gameArea {
+        width: 400px;
+        height: 400px;
+        background: #222;
+        border: 3px solid white;
+        position: relative;
+        display: none;
+        border-radius: 10px;
+    }
+
+    #square {
+        width: 40px;
+        height: 40px;
+        background: salmon;
+        position: absolute;
+        border-radius: 8px;
+        cursor: pointer;
+        box-shadow: 0 0 10px #ff5599;
+        transition: background 0.2s, transform 0.1s;
+    }
+
+    #hud {
+        margin-top: 15px;
+        font-size: 18px;
+        display: none;
+    }
+
+    @media (max-width: 500px) {
         #gameArea {
-            width: 400px;
-            height: 400px;
-            background: #333;
-            border: 3px solid white;
-            position: relative;
+            width: 300px;
+            height: 300px;
         }
-
-        #square {
-            width: 40px;
-            height: 40px;
-            background: salmon;
-            position: absolute;
-            border-radius: 5px;
-            cursor: pointer;
-        }
-
-        #score {
-            margin-top: 20px;
-            font-size: 20px;
-        }
-    </style>
+    }
+</style>
 </head>
+
 <body>
 
-    <h1>Catch the Square</h1>
+<h1>Catch the Square – Deluxe Edition</h1>
 
-    <div id="gameArea">
-        <div id="square"></div>
-    </div>
+<!-- MENU -->
+<div id="menu">
+    <p>Siap main? Tangkap kotaknya, jangan sampai kehabisan waktu atau nyawa!</p>
+    <button onclick="startGame()">Start Game</button>
+</div>
 
-    <div id="score">Score: 0</div>
+<!-- GAME AREA -->
+<div id="gameArea">
+    <div id="square"></div>
+</div>
 
-    <script>
-        const square = document.getElementById("square");
-        const gameArea = document.getElementById("gameArea");
-        const scoreText = document.getElementById("score");
+<!-- HUD -->
+<div id="hud">
+    <div>Score: <span id="score">0</span></div>
+    <div>Timer: <span id="timer">30</span>s</div>
+    <div>Lives: <span id="lives">3</span></div>
+    <div>Level: <span id="level">1</span></div>
+</div>
 
-        let score = 0;
+<!-- GAME OVER -->
+<div id="gameOver">
+    <h2>Game Over!</h2>
+    <p>Final Score: <span id="finalScore">0</span></p>
+    <button onclick="restartGame()">Play Again</button>
+</div>
 
-        function moveSquare() {
-            const maxX = gameArea.clientWidth - square.clientWidth;
-            const maxY = gameArea.clientHeight - square.clientHeight;
+<audio id="popSound">
+    <source src="https://actions.google.com/sounds/v1/cartoon/pop.ogg">
+</audio>
 
-            const x = Math.random() * maxX;
-            const y = Math.random() * maxY;
+<script>
+    const square = document.getElementById("square");
+    const menu = document.getElementById("menu");
+    const gameArea = document.getElementById("gameArea");
+    const hud = document.getElementById("hud");
+    const gameOverScreen = document.getElementById("gameOver");
 
-            square.style.left = x + "px";
-            square.style.top = y + "px";
-        }
+    const scoreText = document.getElementById("score");
+    const timerText = document.getElementById("timer");
+    const livesText = document.getElementById("lives");
+    const levelText = document.getElementById("level");
+    const finalScoreText = document.getElementById("finalScore");
+    const popSound = document.getElementById("popSound");
 
-        square.addEventListener("click", () => {
-            score++;
-            scoreText.textContent = "Score: " + score;
-            moveSquare();
-        });
+    let score = 0, time = 30, lives = 3, level = 1;
+    let moveSpeed = 900; // ms
+    let timerInterval, moveInterval;
 
-        // First position when game loads
+    function startGame() {
+        menu.style.display = "none";
+        gameArea.style.display = "block";
+        hud.style.display = "block";
+
+        resetValues();
+        startTimer();
+        startMoving();
+    }
+
+    function resetValues() {
+        score = 0; time = 30; lives = 3; level = 1;
+        moveSpeed = 900;
+        updateHUD();
+    }
+
+    function updateHUD() {
+        scoreText.textContent = score;
+        timerText.textContent = time;
+        livesText.textContent = lives;
+        levelText.textContent = level;
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            time--;
+            timerText.textContent = time;
+            if(time <= 0) endGame();
+        }, 1000);
+    }
+
+    function startMoving() {
+        moveInterval = setInterval(moveSquare, moveSpeed);
         moveSquare();
-    </script>
+    }
+
+    function moveSquare() {
+        const maxX = gameArea.clientWidth - square.clientWidth;
+        const maxY = gameArea.clientHeight - square.clientHeight;
+
+        square.style.left = Math.random() * maxX + "px";
+        square.style.top = Math.random() * maxY + "px";
+
+        square.style.background = randomColor();
+        square.style.transform = "scale(1.05)";
+        setTimeout(() => square.style.transform = "scale(1)", 100);
+    }
+
+    function randomColor() {
+        const colors = ["#ff4477", "#44ffcc", "#ffdd33", "#66aaff", "#ff66ff"];
+        return colors[Math.floor(Math.random() * colors.length)];
+    }
+
+    square.addEventListener("click", () => {
+        popSound.play();
+
+        score++;
+        scoreText.textContent = score;
+
+        if (score % 5 === 0) levelUp();
+
+        moveSquare();
+    });
+
+    function levelUp() {
+        level++;
+        moveSpeed = Math.max(300, moveSpeed - 80);
+
+        clearInterval(moveInterval);
+        moveInterval = setInterval(moveSquare, moveSpeed);
+
+        levelText.textContent = level;
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        clearInterval(moveInterval);
+
+        gameArea.style.display = "none";
+        hud.style.display = "none";
+
+        finalScoreText.textContent = score;
+        gameOverScreen.style.display = "block";
+    }
+
+    function restartGame() {
+        gameOverScreen.style.display = "none";
+        menu.style.display = "block";
+    }
+
+    menu.style.display = "block";
+</script>
 
 </body>
 </html>
